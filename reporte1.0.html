@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Comercial Coile S.A. v31</title>
+    <!-- Tailwind CSS v4 via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- html2canvas para la conversión de la tabla a Imagen -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background-color: #f1f5f9; }
+        input, select { background-color: #ffffff !important; border: 1px solid #cbd5e1 !important; }
+        input:focus, select:focus { border-color: #6366f1 !important; outline: 2px solid #e2e8f0; }
+        .input-table { background-color: #eff6ff !important; border: 1px solid #bfdbfe !important; font-weight: bold; text-align: right; width: 70px; padding: 1px 3px; border-radius: 4px; font-size: 10px; }
+        .req-optional-col { transition: all 0.2s ease-in-out; }
+
+        @media print {
+            body { background-color: #ffffff !important; p: 0 !important; }
+            main { max-w: 100% !important; space-y: 0 !important; }
+            .bg-slate-900, .grid, .bg-white.p-4.shadow-xs.border, .p-4.bg-slate-950.border-t {
+                display: none !important;
+            }
+            #reportContainer { padding: 0 !important; box-shadow: none !important; border: none !important; width: 100% !important; }
+            table { width: 100% !important; table-layout: auto !important; }
+            .input-table { border: none !important; background-color: transparent !important; padding: 0 !important; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased p-4 md:p-6">
+
+    <main class="max-w-7xl mx-auto space-y-6">
+        
+        <!-- CABECERA PRINCIPAL -->
+        <div class="bg-slate-900 text-white p-6 rounded-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-md">
+            <div>
+                <h1 class="text-2xl font-black tracking-tight text-white flex items-center gap-2">
+                    <i data-lucide="building-2" class="text-indigo-400"></i> COILE S.A.
+                </h1>
+                <p class="text-xs text-indigo-300 font-medium">Control Comercial e Históricos por Mes — Agencia Santa Rosa</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="bg-slate-800 px-3 py-2 rounded-xl border border-slate-700 text-xs font-bold text-center">
+                    <span class="text-slate-400 block text-[10px] uppercase">Días Laborados</span>
+                    <input type="number" id="daysWorked" value="20" class="w-16 text-center text-slate-900 rounded font-black mt-1" oninput="calculateCommercialCore()">
+                </div>
+                <div class="bg-slate-800 px-3 py-2 rounded-xl border border-slate-700 text-xs font-bold text-center">
+                    <span class="text-slate-400 block text-[10px] uppercase">Días Restantes</span>
+                    <input type="number" id="daysLeft" value="6" class="w-16 text-center text-slate-900 rounded font-black mt-1" oninput="calculateCommercialCore()">
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTROLADORES OPERATIVOS -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- GESTIÓN INDEPENDIENTE DE RUTAS Y ASESORES -->
+            <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/80 space-y-4">
+                <div class="border-b border-slate-100 pb-2 flex justify-between items-center">
+                    <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                        <i data-lucide="users" class="text-indigo-600 w-4 h-4"></i> Estructura de Asesores y Rutas
+                    </h3>
+                    <button type="button" onclick="clearVendorForm()" class="text-[10px] text-indigo-600 hover:underline font-bold">Limpiar / Nuevo</button>
+                </div>
+                
+                <div class="space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <!-- Llave oculta para controlar si estamos editando una ruta existente en el mes -->
+                    <input type="hidden" id="editingOldRouteId" value="">
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-500 uppercase">Ruta/ID</label>
+                            <input type="text" id="routeIdField" class="w-full p-1.5 text-xs font-bold rounded-md uppercase text-center" placeholder="R-01">
+                        </div>
+                        <div class="col-span-2">
+                            <label class="text-[10px] font-bold text-slate-500 uppercase">Nombre del Vendedor</label>
+                            <input type="text" id="vendorNameField" class="w-full p-1.5 text-xs font-bold rounded-md" placeholder="Nombre completo">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-500 uppercase">Presupuesto ($)</label>
+                            <input type="number" id="vendorBudgetField" step="0.01" value="0.00" class="w-full p-1.5 text-xs font-bold rounded-md">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-500 uppercase">Año Anterior ($)</label>
+                            <input type="number" id="vendorLYField" step="0.01" value="0.00" class="w-full p-1.5 text-xs font-bold rounded-md" placeholder="Venta AA">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-500 uppercase">Estado</label>
+                            <select id="vendorStatusField" class="w-full p-1.5 text-xs font-bold rounded-md bg-white">
+                                <option value="activo">Activo</option>
+                                <option value="inactivo">Inactivo</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-500 uppercase">Mes Objetivo</label>
+                            <select id="metaMonth" class="w-full p-1.5 text-xs font-bold rounded-md">
+                                <option value="0">Ene</option><option value="1">Feb</option><option value="2">Mar</option>
+                                <option value="3">Abr</option><option value="4">May</option><option value="5" selected>Jun</option>
+                                <option value="6">Jul</option><option value="7">Ago</option><option value="8">Sep</option>
+                                <option value="9">Oct</option><option value="10">Nov</option><option value="11">Dic</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-500 uppercase">Año Objetivo</label>
+                            <select id="metaYear" class="w-full p-1.5 text-xs font-bold rounded-md">
+                                <option value="2025">2025</option><option value="2026" selected>2026</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="saveMonthlyMeta()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-2 rounded-lg text-xs cursor-pointer transition-all mt-1">
+                        Guardar / Actualizar Registro
+                    </button>
+                </div>
+                
+                <div>
+                    <label class="text-[10px] font-bold text-slate-400 uppercase block mb-1">Estructura del Mes (Click para modificar):</label>
+                    <div id="quickRouteList" class="flex flex-wrap gap-1"></div>
+                </div>
+            </div>
+
+            <!-- INYECTOR DE REGISTRO DIARIO DE VENTAS -->
+            <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/80 space-y-4">
+                <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
+                    <i data-lucide="calculator" class="text-emerald-600 w-4 h-4"></i> Inyectar Registro Diario
+                </h3>
+                
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-500 block mb-1">Fecha de la Venta</label>
+                        <input type="date" id="transactionDate" class="w-full p-2 text-xs font-bold rounded-lg" onchange="syncRouteSelector()">
+                    </div>
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-500 block mb-1">Ruta Destino</label>
+                        <select id="salesRouteSelect" class="w-full p-2 text-xs font-bold rounded-lg"></select>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-[11px] font-bold text-slate-500">Monto Comercial ($)</label>
+                        <span class="text-[9px] text-rose-700 bg-rose-100 font-black px-1.5 rounded">NC (-)</span>
+                    </div>
+                    <input type="number" id="salesAmount" step="0.01" class="w-full p-2 text-xs font-bold rounded-lg text-slate-900" placeholder="Ej: 1200.00">
+                </div>
+
+                <button type="button" onclick="submitDailySale()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-2.5 rounded-xl text-xs cursor-pointer transition-all">
+                    Procesar e Inyectar Venta
+                </button>
+            </div>
+
+            <!-- FILTRO CONSULTOR DE HISTÓRICOS -->
+            <div class="bg-white rounded-2xl p-5 shadow-xs border border-slate-200/80 space-y-4">
+                <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
+                    <i data-lucide="calendar-search" class="text-amber-600 w-4 h-4"></i> Periodo de Consulta Activo
+                </h3>
+                
+                <div class="space-y-3">
+                    <div class="bg-amber-50 p-2.5 rounded-xl border border-amber-200 text-xs font-semibold text-amber-900">
+                        📁 Al modificar un Código de Ruta, el cambio se aplica únicamente al mes objetivo seleccionado, manteniendo el histórico intacto.
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-500 block mb-1">Ver Mes</label>
+                            <select id="filterMonth" class="w-full p-2 text-xs font-bold rounded-lg" onchange="calculateCommercialCore()">
+                                <option value="0">Enero</option><option value="1">Febrero</option>
+                                <option value="2">Marzo</option><option value="3">Abril</option>
+                                <option value="4">Mayo</option><option value="5" selected>Junio</option>
+                                <option value="6">Julio</option><option value="7">Agosto</option>
+                                <option value="8">Septiembre</option><option value="9">Octubre</option>
+                                <option value="10">Noviembre</option><option value="11">Diciembre</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-bold text-slate-500 block mb-1">Ver Año</label>
+                            <select id="filterYear" class="w-full p-2 text-xs font-bold rounded-lg" onchange="calculateCommercialCore()">
+                                <option value="2025">2025</option><option value="2026" selected>2026</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-[11px] font-bold text-slate-500 block mb-1">Filtrar Día Exacto (Opcional)</label>
+                        <input type="date" id="filterDay" class="w-full p-2 text-xs font-bold rounded-lg" onchange="calculateCommercialCore()">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- GRÁFICO DINÁMICO -->
+        <div class="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80">
+            <div class="relative h-44 w-full">
+                <canvas id="analyticsChart"></canvas>
+            </div>
+        </div>
+
+        <!-- CUADRO DE REPORTE DE VENTAS -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div id="reportContainer" class="bg-white p-4 md:p-6 w-full">
+                <div class="mb-4 border-b-2 border-slate-900 pb-3 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+                    <div class="flex items-center gap-3">
+                        <img src="logo_ile_png.png" id="corporateLogo" alt="Logo ILE" onerror="this.style.display='none';" class="h-12 w-12 object-contain rounded-full bg-slate-50 p-0.5 border border-slate-200">
+                        <div>
+                            <h2 class="text-base font-black text-slate-900 uppercase tracking-tight">COILE S.A. — REPORTE DE VENTAS</h2>
+                            <div class="flex items-center gap-3 mt-0.5">
+                                <span class="text-[11px] font-black text-indigo-700 uppercase tracking-wider">Agencia: Santa Rosa</span>
+                                <div class="inline-flex items-center gap-1.5 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 print:hidden">
+                                    <label class="relative inline-flex items-center cursor-pointer select-none">
+                                        <input type="checkbox" id="toggleOptionalColumns" class="sr-only peer" onchange="toggleOptionalColumns()">
+                                        <div class="w-6 h-3.5 bg-slate-300 rounded-full peer peer-focus:ring-1 peer-focus:ring-indigo-300 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-2.5 after:w-2.5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    </label>
+                                    <span class="text-[9px] font-bold text-slate-600 uppercase tracking-tight">Hitos (85%-95%)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-right text-[10px] font-bold text-slate-500">
+                        <p id="reportGenerationDate">Fecha de Emisión: --/--/----</p>
+                    </div>
+                </div>
+
+                <div class="w-full overflow-x-auto lg:overflow-x-visible">
+                    <table class="w-full text-left border-collapse table-auto">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 text-[9px] font-bold uppercase tracking-tight border-b border-slate-200">
+                                <th class="p-1.5 pl-2 text-center w-12">Código</th>
+                                <th class="p-1.5">Asesor Asignado</th>
+                                <th class="p-1.5 text-right bg-blue-100 text-blue-950 font-black w-24">Venta Filt.</th>
+                                <th class="p-1.5 text-right font-black text-emerald-700 w-24">Venta Acum.</th>
+                                <th class="p-1.5 text-right text-slate-900 font-black w-14">Cump %</th>
+                                <th class="p-1.5 text-right text-slate-500 w-24">Presupuesto</th>
+                                <th class="p-1.5 text-right text-indigo-950 font-black bg-indigo-50/50 w-24">Proy. Cierre</th>
+                                <th class="p-1.5 text-right text-indigo-700 font-black bg-indigo-100 w-16">% Proy</th>
+                                <th class="p-1.5 text-right text-amber-800 bg-amber-50/60 font-bold req-optional-col w-20">Falta 85%</th>
+                                <th class="p-1.5 text-right text-amber-800 bg-amber-50/60 font-bold req-optional-col w-20">Falta 90%</th>
+                                <th class="p-1.5 text-right text-amber-800 bg-amber-50/60 font-bold req-optional-col w-20">Falta 95%</th>
+                                <th class="p-1.5 text-right bg-rose-600 text-white font-black border-x border-rose-700 w-24">Falta 100%</th>
+                                <th class="p-1.5 text-right text-slate-600 font-bold bg-slate-100/80 w-24">Año Ant.</th>
+                                <th class="p-1.5 text-right text-slate-500 pr-2 w-14">AA %</th>
+                            </tr>
+                        </thead>
+                        <tbody id="matrixTableBody" class="text-[10px] font-medium text-slate-700 divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- PIE DE PANEL Y ACCIONES -->
+            <div class="p-4 bg-slate-950 border-t border-slate-800 flex flex-wrap justify-between items-center gap-4">
+                <div class="text-xs text-slate-300 font-medium">
+                    📊 <span class="text-indigo-400 font-bold">Herramientas Visuales v31:</span> Estructura completamente editable (Rutas, Asesores e Históricos) sin alterar auditorías.
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="copyTableAsImage()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 border border-slate-700 cursor-pointer transition-all">
+                        <i data-lucide="copy" class="w-4 h-4"></i> Copiar Cuadro
+                    </button>
+                    <button type="button" onclick="downloadTableAsImage()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-md transition-all">
+                        <i data-lucide="download" class="w-4 h-4"></i> Descargar (.png)
+                    </button>
+                    <button type="button" onclick="exportToCSV()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 border border-slate-700 cursor-pointer transition-all">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i> Exportar CSV
+                    </button>
+                    <button type="button" onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 border border-slate-700 cursor-pointer transition-all">
+                        <i data-lucide="printer" class="w-4 h-4"></i> Imprimir Reporte / PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Estructura de base de datos protegida históricamente.
+        let historicalBudgets = {
+            "2026": {
+                "4": {
+                    "R-01": { name: "Willian Leon", budget: 31000.00, lastYear: 29000.00, status: "activo" },
+                    "R-02": { name: "Diego Guiña", budget: 27000.00, lastYear: 25000.00, status: "activo" },
+                    "R-03": { name: "Cristopher Mosquera", budget: 30000.00, lastYear: 28000.00, status: "activo" },
+                    "R-04": { name: "Luis Suquilanda", budget: 23000.00, lastYear: 21000.00, status: "activo" },
+                    "R-05": { name: "Arturo Preciado", budget: 20000.00, lastYear: 12000.00, status: "activo" },
+                    "R-06": { name: "Fernanda Matamoros", budget: 33000.00, lastYear: 30000.00, status: "activo" }
+                },
+                "5": { 
+                    "R-01": { name: "Willian Leon", budget: 33385.70, lastYear: 32682.16, status: "activo" },
+                    "R-02": { name: "Diego Guiña", budget: 28450.00, lastYear: 26110.45, status: "activo" },
+                    "R-03": { name: "Cristopher Mosquera", budget: 31000.00, lastYear: 29450.00, status: "activo" },
+                    "R-04": { name: "Luis Suquilanda", budget: 24500.00, lastYear: 22100.80, status: "activo" },
+                    "R-05": { name: "Arturo Preciado", budget: 22400.53, lastYear: 13770.10, status: "activo" },
+                    "R-06": { name: "Fernanda Matamoros", budget: 35000.00, lastYear: 31200.00, status: "activo" }
+                }
+            }
+        };
+
+        let ledger = [
+            { date: "2026-05-10", routeId: "R-01", amount: 15000.00 },
+            { date: "2026-05-15", routeId: "R-02", amount: 18000.00 },
+            { date: "2026-06-15", routeId: "R-01", amount: 1200.00 },
+            { date: "2026-06-20", routeId: "R-02", amount: 2350.00 },
+            { date: "2026-06-22", routeId: "R-06", amount: 3150.00 }
+        ];
+
+        let chartEngine;
+
+        function initSystem() {
+            document.getElementById('transactionDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('reportGenerationDate').innerText = `Fecha de Emisión: ${new Date().toLocaleDateString('es-EC')}`;
+            ensureCurrentMonthStructure();
+            calculateCommercialCore();
+        }
+
+        function ensureCurrentMonthStructure() {
+            const fMonth = document.getElementById('filterMonth').value;
+            const fYear = document.getElementById('filterYear').value;
+            if (!historicalBudgets[fYear]) historicalBudgets[fYear] = {};
+            if (!historicalBudgets[fYear][fMonth]) {
+                historicalBudgets[fYear][fMonth] = {
+                    "R-01": { name: "Willian Leon", budget: 0.00, lastYear: 0.00, status: "activo" },
+                    "R-02": { name: "Diego Guiña", budget: 0.00, lastYear: 0.00, status: "activo" },
+                    "R-03": { name: "Cristopher Mosquera", budget: 0.00, lastYear: 0.00, status: "activo" },
+                    "R-04": { name: "Luis Suquilanda", budget: 0.00, lastYear: 0.00, status: "activo" },
+                    "R-05": { name: "Arturo Preciado", budget: 0.00, lastYear: 0.00, status: "activo" },
+                    "R-06": { name: "Fernanda Matamoros", budget: 0.00, lastYear: 0.00, status: "activo" }
+                };
+            }
+        }
+
+        function clearVendorForm() {
+            document.getElementById('editingOldRouteId').value = '';
+            document.getElementById('routeIdField').value = '';
+            document.getElementById('vendorNameField').value = '';
+            document.getElementById('vendorBudgetField').value = '0.00';
+            document.getElementById('vendorLYField').value = '0.00';
+            document.getElementById('vendorStatusField').value = 'activo';
+        }
+
+        function saveMonthlyMeta() {
+            const targetMonth = document.getElementById('metaMonth').value;
+            const targetYear = document.getElementById('metaYear').value;
+            const newId = document.getElementById('routeIdField').value.trim().toUpperCase();
+            const oldId = document.getElementById('editingOldRouteId').value.trim().toUpperCase();
+            const name = document.getElementById('vendorNameField').value.trim();
+            const budget = parseFloat(document.getElementById('vendorBudgetField').value) || 0;
+            const ly = parseFloat(document.getElementById('vendorLYField').value) || 0;
+            const status = document.getElementById('vendorStatusField').value;
+
+            if(!newId || !name) { alert("El ID de Ruta y el Nombre del Vendedor son obligatorios."); return; }
+            if (!historicalBudgets[targetYear]) historicalBudgets[targetYear] = {};
+            if (!historicalBudgets[targetYear][targetMonth]) historicalBudgets[targetYear][targetMonth] = {};
+
+            // Si estábamos editando un código existente y este cambió de nombre:
+            if(oldId && oldId !== newId) {
+                delete historicalBudgets[targetYear][targetMonth][oldId];
+                
+                // Migramos las transacciones del libro diario SOLO si corresponden al mes exacto modificado
+                ledger.forEach(item => {
+                    const itemDate = new Date(item.date + 'T00:00:00');
+                    if (item.routeId === oldId && itemDate.getMonth() === parseInt(targetMonth) && itemDate.getFullYear() === parseInt(targetYear)) {
+                        item.routeId = newId;
+                    }
+                });
+            }
+
+            historicalBudgets[targetYear][targetMonth][newId] = { 
+                name: name, 
+                budget: budget, 
+                lastYear: ly, 
+                status: status 
+            };
+
+            clearVendorForm();
+            calculateCommercialCore();
+            alert("Estructura comercial actualizada correctamente para el periodo elegido.");
+        }
+
+        function loadRouteToForm(id, name, budget, ly, status) {
+            document.getElementById('editingOldRouteId').value = id;
+            document.getElementById('routeIdField').value = id;
+            document.getElementById('vendorNameField').value = name;
+            document.getElementById('vendorBudgetField').value = budget;
+            document.getElementById('vendorLYField').value = ly || 0.00;
+            document.getElementById('vendorStatusField').value = status || 'activo';
+            document.getElementById('metaMonth').value = document.getElementById('filterMonth').value;
+            document.getElementById('metaYear').value = document.getElementById('filterYear').value;
+        }
+
+        function calculateCommercialCore() {
+            ensureCurrentMonthStructure();
+            const w = parseInt(document.getElementById('daysWorked').value) || 0;
+            const l = parseInt(document.getElementById('daysLeft').value) || 0;
+            const totalDays = w + l;
+            const fDay = document.getElementById('filterDay').value;
+            const fMonth = document.getElementById('filterMonth').value;
+            const fYear = document.getElementById('filterYear').value;
+
+            let activePeriodRoutes = historicalBudgets[fYear][fMonth];
+
+            const salesSelect = document.getElementById('salesRouteSelect');
+            const quickList = document.getElementById('quickRouteList');
+            salesSelect.innerHTML = '';
+            quickList.innerHTML = '';
+
+            Object.keys(activePeriodRoutes).forEach(id => {
+                const r = activePeriodRoutes[id];
+                if(r.status !== 'inactivo') {
+                    salesSelect.innerHTML += `<option value="${id}">${id} - ${r.name}</option>`;
+                }
+                const badgeColor = r.status === 'inactivo' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200';
+                quickList.innerHTML += `<button onclick="loadRouteToForm('${id}', '${r.name}', ${r.budget}, ${r.lastYear}, '${r.status}')" type="button" class="${badgeColor} border text-[10px] font-bold px-2 py-0.5 rounded cursor-pointer">${id} ${r.status === 'inactivo' ? '🚫' : '✏️'}</button>`;
+            });
+
+            const tbody = document.getElementById('matrixTableBody');
+            tbody.innerHTML = '';
+
+            let tDaily = 0, tAccum = 0, tBudget = 0, tProj = 0, tLY = 0;
+            let cNames = [], cSales = [], cBudgets = [];
+
+            Object.keys(activePeriodRoutes).sort().forEach(id => {
+                const r = activePeriodRoutes[id];
+                
+                if (r.status === "inactivo") return;
+
+                let periodSalesSum = 0;
+                ledger.forEach(item => {
+                    if (item.routeId !== id) return;
+                    const d = new Date(item.date + 'T00:00:00');
+                    if ((fDay ? item.date === fDay : true) && d.getMonth() === parseInt(fMonth) && d.getFullYear() === parseInt(fYear)) periodSalesSum += item.amount;
+                });
+
+                const projection = w > 0 ? (periodSalesSum / w) * totalDays : 0;
+                const compPct = r.budget > 0 ? (periodSalesSum / r.budget) * 100 : 0;
+                const projPct = r.budget > 0 ? (projection / r.budget) * 100 : 0;
+                const lyPct = r.lastYear > 0 ? (periodSalesSum / r.lastYear) * 100 : 0;
+
+                tDaily += periodSalesSum; tAccum += periodSalesSum; tBudget += r.budget; tProj += projection; tLY += r.lastYear;
+                cNames.push(`${id} - ${r.name.split(' ')[0]}`); cSales.push(periodSalesSum.toFixed(2)); cBudgets.push(r.budget.toFixed(2));
+
+                const txtR85  = renderMissingCashCell(r.budget, periodSalesSum, 0.85);
+                const txtR90  = renderMissingCashCell(r.budget, periodSalesSum, 0.90);
+                const txtR95  = renderMissingCashCell(r.budget, periodSalesSum, 0.95);
+                const txtR100 = renderMissingCashCell(r.budget, periodSalesSum, 1.00, true);
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition border-b" id="row-${id}">
+                        <td class="p-1.5 pl-2 font-bold text-indigo-700 font-mono text-center bg-slate-50/50">${id}</td>
+                        <td class="p-1.5 font-semibold text-slate-900">${r.name}</td>
+                        <td class="p-1.5 text-right bg-blue-50/50">
+                            <input type="number" step="0.01" value="${periodSalesSum.toFixed(2)}" class="input-table" oninput="updateFilteredValueFromTable('${id}', this.value)">
+                        </td>
+                        <td class="p-1.5 text-right font-bold text-emerald-600">${formatCurrency(periodSalesSum)}</td>
+                        <td class="p-1.5 text-right font-black">${compPct.toFixed(1)}%</td>
+                        <td class="p-1.5 text-right text-slate-500">${formatCurrency(r.budget)}</td>
+                        <td class="p-1.5 text-right font-medium text-slate-700 bg-indigo-50/20">${formatCurrency(projection)}</td>
+                        <td class="p-1.5 text-right font-black text-indigo-700 bg-indigo-50">${projPct.toFixed(1)}%</td>
+                        <td class="p-1.5 text-right text-slate-700 bg-amber-50/20 req-optional-col">${txtR85}</td>
+                        <td class="p-1.5 text-right text-slate-700 bg-amber-50/20 req-optional-col">${txtR90}</td>
+                        <td class="p-1.5 text-right text-slate-700 bg-amber-50/20 req-optional-col">${txtR95}</td>
+                        <td class="p-1.5 text-right bg-rose-50/50 font-bold border-x border-rose-200">${txtR100}</td>
+                        <td class="p-1.5 text-right text-slate-800 bg-slate-100/50 font-semibold">${formatCurrency(r.lastYear)}</td>
+                        <td class="p-1.5 text-right pr-2 font-black text-slate-600">${lyPct.toFixed(1)}%</td>
+                    </tr>
+                `;
+            });
+
+            const tCompPct = tBudget > 0 ? (tAccum / tBudget) * 100 : 0;
+            const tProjPct = tBudget > 0 ? (tProj / tBudget) * 100 : 0;
+            const tLyPct = tLY > 0 ? (tAccum / tLY) * 100 : 0;
+
+            tbody.innerHTML += `
+                <tr class="bg-slate-900 text-white font-black border-t-4 border-slate-950" id="row-TOTALAGENCIA">
+                    <td class="p-2 text-indigo-300 text-center" colspan="2">TOTAL SANTA ROSA</td>
+                    <td class="p-2 text-right bg-blue-950 text-white">${formatCurrency(tDaily)}</td>
+                    <td class="p-2 text-right text-emerald-400">${formatCurrency(tAccum)}</td>
+                    <td class="p-2 text-right text-yellow-400">${tCompPct.toFixed(1)}%</td>
+                    <td class="p-2 text-right text-slate-300">${formatCurrency(tBudget)}</td>
+                    <td class="p-2 text-right text-indigo-200">${formatCurrency(tProj)}</td>
+                    <td class="p-2 text-right text-indigo-400 bg-slate-950">${tProjPct.toFixed(1)}%</td>
+                    <td class="p-2 text-right text-slate-300 bg-slate-800/40 req-optional-col">${renderMissingCashCell(tBudget, tAccum, 0.85)}</td>
+                    <td class="p-2 text-right text-slate-300 bg-slate-800/40 req-optional-col">${renderMissingCashCell(tBudget, tAccum, 0.90)}</td>
+                    <td class="p-2 text-right text-slate-300 bg-slate-800/40 req-optional-col">${renderMissingCashCell(tBudget, tAccum, 0.95)}</td>
+                    <td class="p-2 text-right border-x bg-rose-950 text-rose-400 font-black">${renderMissingCashCell(tBudget, tAccum, 1.00, true)}</td>
+                    <td class="p-2 text-right text-slate-300 bg-slate-800">${formatCurrency(tLY)}</td>
+                    <td class="p-2 text-right pr-2 text-yellow-400 font-black">${tLyPct.toFixed(1)}%</td>
+                </tr>
+            `;
+
+            toggleOptionalColumns();
+            renderChartGraphics(cNames, cSales, cBudgets);
+        }
+
+        function updateFilteredValueFromTable(routeId, value) {
+            const targetAmount = parseFloat(value) || 0;
+            const fDay = document.getElementById('filterDay').value;
+            const fMonth = document.getElementById('filterMonth').value;
+            const fYear = document.getElementById('filterYear').value;
+            let targetDate = fDay || `${fYear}-${String(parseInt(fMonth)+1).padStart(2,'0')}-01`;
+
+            ledger = ledger.filter(item => {
+                const d = new Date(item.date + 'T00:00:00');
+                return !(item.routeId === routeId && (fDay ? item.date === fDay : true) && d.getMonth() === parseInt(fMonth) && d.getFullYear() === parseInt(fYear));
+            });
+
+            if(targetAmount !== 0) ledger.push({ date: targetDate, routeId: routeId, amount: targetAmount });
+            calculateCommercialCore();
+        }
+
+        function renderMissingCashCell(budget, accum, pct, is100Percent = false) {
+            if (budget <= 0) return "$0.00";
+            const targetCash = budget * pct;
+            if (accum >= targetCash) return `<span class="text-emerald-600 font-bold bg-emerald-50 px-1 py-0.5 rounded">✓</span>`;
+            const missing = targetCash - accum;
+            return is100Percent ? `<span class="text-rose-700 font-black">${formatCurrency(missing)}</span>` : formatCurrency(missing);
+        }
+
+        function syncRouteSelector() {
+            const date = document.getElementById('transactionDate').value;
+            if(!date) return;
+            const d = new Date(date + 'T00:00:00');
+            document.getElementById('filterMonth').value = d.getMonth();
+            document.getElementById('filterYear').value = d.getFullYear();
+            calculateCommercialCore();
+        }
+
+        function submitDailySale() {
+            const date = document.getElementById('transactionDate').value;
+            const routeId = document.getElementById('salesRouteSelect').value;
+            const amount = parseFloat(document.getElementById('salesAmount').value);
+            if (!date || isNaN(amount) || !routeId) { alert("Complete todos los datos."); return; }
+
+            ledger.push({ date: date, routeId: routeId, amount: amount });
+            document.getElementById('salesAmount').value = '';
+            calculateCommercialCore();
+        }
+
+        function toggleOptionalColumns() {
+            const isVisible = document.getElementById('toggleOptionalColumns').checked;
+            document.querySelectorAll('.req-optional-col').forEach(el => el.style.display = isVisible ? '' : 'none');
+        }
+
+        function formatCurrency(val) {
+            return new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(val);
+        }
+
+        function renderChartGraphics(labels, sales, budgets) {
+            const canvas = document.getElementById('analyticsChart'); if(!canvas) return;
+            if (chartEngine) {
+                chartEngine.data.labels = labels; chartEngine.data.datasets[0].data = sales; chartEngine.data.datasets[1].data = budgets; chartEngine.update();
+            } else {
+                chartEngine = new Chart(canvas.getContext('2d'), {
+                    type: 'bar',
+                    data: { labels: labels, datasets: [{ label: 'Venta ($)', data: sales, backgroundColor: '#10b981' }, { label: 'Presupuesto ($)', data: budgets, backgroundColor: '#6366f1' }] },
+                    options: { responsive: true, maintainAspectRatio: false }
+                });
+            }
+        }
+
+        function copyTableAsImage() {
+            const target = document.getElementById('reportContainer');
+            const logo = document.getElementById('corporateLogo');
+            const originalDisplay = logo.style.display;
+            logo.style.display = 'none';
+
+            html2canvas(target, { scale: 2, backgroundColor: '#ffffff', logging: false }).then(canvas => {
+                logo.style.display = originalDisplay;
+                canvas.toBlob(blob => {
+                    if (navigator.clipboard && navigator.clipboard.write) {
+                        const item = new ClipboardItem({ "image/png": blob });
+                        navigator.clipboard.write([item]).then(() => {
+                            alert("¡Reporte copiado! Puedes pegarlo directamente con Ctrl+V.");
+                        });
+                    }
+                }, "image/png");
+            }).catch(() => { logo.style.display = originalDisplay; });
+        }
+
+        function downloadTableAsImage() {
+            const target = document.getElementById('reportContainer');
+            const fMonth = parseInt(document.getElementById('filterMonth').value) + 1;
+            const fYear = document.getElementById('filterYear').value;
+            html2canvas(target, { scale: 2, backgroundColor: '#ffffff', logging: false }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `Reporte_Ventas_Coile_${fMonth}_${fYear}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            });
+        }
+
+        function exportToCSV() {
+            const fMonth = document.getElementById('filterMonth').value;
+            const fYear = document.getElementById('filterYear').value;
+            let csvContent = "\uFEFF;COILE S.A. - Reporte de Análisis\nCódigo;Vendedor;Venta Acumulada;Presupuesto;Año Anterior;AA Pct\n";
+            let activePeriodRoutes = historicalBudgets[fYear][fMonth];
+            Object.keys(activePeriodRoutes).forEach(id => {
+                const r = activePeriodRoutes[id];
+                if(r.status === 'inactivo') return;
+                let amt = 0; ledger.forEach(item => { if(item.routeId === id && new Date(item.date+'T00:00:00').getMonth() === parseInt(fMonth)) amt += item.amount; });
+                let lyPct = r.lastYear > 0 ? (amt / r.lastYear) * 100 : 0;
+                csvContent += `"${id}";"${r.name}";"${amt.toFixed(2)}";"${r.budget.toFixed(2)}";"${(r.lastYear || 0).toFixed(2)}";"${lyPct.toFixed(1)}%"\n`;
+            });
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a"); link.setAttribute("href", URL.createObjectURL(blob)); link.setAttribute("download", `Reporte_Ventas_Analisis_Rutas.csv`);
+            link.click();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => { initSystem(); lucide.createIcons(); });
+    </script>
+</body>
+</html>
